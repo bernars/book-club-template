@@ -1,0 +1,57 @@
+# Dependabot opens pull requests to keep dependencies current.
+# CI runs tests, type check, and lint on each one before merge.
+#
+# - Minor and patch updates arrive together as one grouped PR each week.
+# - Major updates arrive as one PR per package, since they can need code changes.
+# - Packages that must stay on matching versions always arrive together in one
+#   PR, whatever the update type. Upgrading one half alone fails to install.
+#   A package goes to the first group it matches, so these come first.
+# - @types/node stays on Node 24's major version, matching .nvmrc and engines.
+#   Raise it together with the Node version, not on its own.
+# - Security fixes arrive as soon as GitHub knows about them, outside this
+#   schedule, once Dependabot security updates are turned on in repo settings.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # @vitest/coverage-v8 requires the exact same version of vitest.
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+      # Both are pinned to an exact version and released together.
+      nextjs:
+        patterns:
+          - "next"
+          - "eslint-config-next"
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(ci)"
