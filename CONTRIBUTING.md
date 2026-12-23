@@ -20,7 +20,7 @@ To run the app on your computer, follow "For developers" in the [README](README.
 
 ## Reporting a security problem
 
-If you find a way to see or change something you shouldn't be able to, don't open a public issue. Report it privately from the repository's **Security** tab.
+If you find a way to see or change something you shouldn't be able to, don't open a public issue. [Report it privately](https://github.com/bernars/book-club-template/security/advisories/new) instead.
 
 ## Testing your change
 
