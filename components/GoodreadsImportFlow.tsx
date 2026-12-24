@@ -104,7 +104,8 @@ type EnrichedBook = {
   enriched: boolean
 }
 
-async function enrichRow(row: ParsedRow): Promise<EnrichedBook> {
+/** `onLimited` is called when the search source allows about one search a second. */
+async function enrichRow(row: ParsedRow, onLimited: () => void): Promise<EnrichedBook> {
   const base: EnrichedBook = {
     ...row,
     cover_url: null,
@@ -118,7 +119,8 @@ async function enrichRow(row: ParsedRow): Promise<EnrichedBook> {
     const res = await fetch(`/api/books/lookup?q=${q}`)
     if (!res.ok) return base
 
-    const json = await res.json() as { results: Array<{ title: string; author: string; cover_url: string | null; description: string | null; is_nonfiction: boolean }> }
+    const json = await res.json() as { limited?: boolean; results: Array<{ title: string; author: string; cover_url: string | null; description: string | null; is_nonfiction: boolean }> }
+    if (json.limited) onLimited()
     const results = json.results ?? []
 
     // Find the best match: title and author both roughly match
@@ -166,6 +168,28 @@ async function enrichRow(row: ParsedRow): Promise<EnrichedBook> {
   return base
 }
 
+/** Looks up several books with one request, for clubs whose searches are limited. */
+async function enrichBatch(rows: ParsedRow[]): Promise<EnrichedBook[]> {
+  let matches: Array<Pick<EnrichedBook, 'cover_url' | 'description' | 'is_nonfiction'> | null> = []
+  try {
+    const res = await fetch('/api/books/lookup/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ books: rows.map(({ title, author }) => ({ title, author })) }),
+    })
+    if (res.ok) matches = (await res.json()).matches ?? []
+  } catch {
+    // Network error: these books are imported without covers
+  }
+  return rows.map((row, i) => ({
+    ...row,
+    cover_url: matches[i]?.cover_url ?? null,
+    description: matches[i]?.description ?? null,
+    is_nonfiction: matches[i]?.is_nonfiction ?? false,
+    enriched: !!matches[i],
+  }))
+}
+
 // ── Duplicate detection ───────────────────────────────────────────────────────
 
 function isDuplicateBook(
@@ -206,6 +230,9 @@ const STATE_COLOR: Record<ShelfState, { bg: string; text: string }> = {
 }
 
 const ENRICHMENT_CONCURRENCY = 5
+// For clubs whose searches are limited to about one a second (#304)
+const LIMITED_BATCH = 10
+const LIMITED_INTERVAL_MS = 1100
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -258,18 +285,30 @@ export default function GoodreadsImportFlow({
 
       // Enrich in sliding-window chunks so the UI updates as results come in
       const enriched = [...placeholders]
-      for (let i = 0; i < rows.length; i += ENRICHMENT_CONCURRENCY) {
-        const chunk = rows.slice(i, i + ENRICHMENT_CONCURRENCY)
-        const results = await Promise.all(chunk.map(enrichRow))
+      // The first book goes alone, to learn whether searches are limited. If
+      // they are, the rest go ten to a request, about a second apart (#304).
+      let limited = false
+      let size = 1
+      for (let i = 0; i < rows.length; i += size) {
+        size = i === 0 ? 1 : limited ? LIMITED_BATCH : ENRICHMENT_CONCURRENCY
+        const chunk = rows.slice(i, i + size)
+        const startedAt = Date.now()
+        const results = limited
+          ? await enrichBatch(chunk)
+          : await Promise.all(chunk.map(row => enrichRow(row, () => { limited = true })))
         results.forEach((r, j) => {
           enriched[i + j] = r
         })
-        const enrichedCount = Math.min(i + ENRICHMENT_CONCURRENCY, rows.length)
+        const enrichedCount = Math.min(i + size, rows.length)
         setFlow(prev =>
           prev.step === 'enriching'
             ? { ...prev, books: [...enriched], enrichedCount }
             : prev
         )
+        const wait = startedAt + LIMITED_INTERVAL_MS - Date.now()
+        if (limited && enrichedCount < rows.length && wait > 0) {
+          await new Promise(resolve => setTimeout(resolve, wait))
+        }
       }
 
       // Determine which are duplicates and set default checked state

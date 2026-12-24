@@ -196,3 +196,18 @@ describe('POST /api/shelf/entries — finished_date', () => {
     )
   })
 })
+
+// ── Open Library descriptions ─────────────────────────────────────────────────
+
+describe('POST /api/shelf/entries — Open Library results (#304)', () => {
+  it('looks up the description when a new book is added', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ description: 'A family saga.' }) })
+    vi.stubGlobal('fetch', mockFetch)
+    try {
+      await POST(makeRequest({ bookData: { ...BOOK_DATA, open_library_id: 'OL1W' }, state: 'want_to_read' }))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({ description: 'A family saga.' }))
+  })
+})

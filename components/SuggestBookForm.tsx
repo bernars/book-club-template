@@ -76,6 +76,7 @@ export default function SuggestBookForm({ allBooks = [] }: { allBooks?: Book[] }
   const router = useRouter()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const queryRef = useRef<HTMLInputElement>(null)
+  const selectedIdRef = useRef<string | null>(null)
 
   const [phase, setPhase] = useState<FormPhase>('collapsed')
 
@@ -143,7 +144,22 @@ export default function SuggestBookForm({ allBooks = [] }: { allBooks?: Book[] }
     setTimeout(() => queryRef.current?.focus(), 0)
   }
 
+  /** Open Library results arrive without a synopsis, so it's filled in here,
+   *  unless the member has typed one or moved on to another book (#304). */
+  async function loadDescription(id: string) {
+    try {
+      const res = await fetch(`/api/books/description?id=${encodeURIComponent(id)}`)
+      const data = await res.json()
+      if (selectedIdRef.current !== id || !data.description) return
+      setDescription(current => current || data.description)
+    } catch {
+      // The synopsis is optional, so the book can still be added without it.
+    }
+  }
+
   function selectResult(book: BookCandidate) {
+    selectedIdRef.current = book.open_library_id ?? null
+    if (book.open_library_id && !book.description) loadDescription(book.open_library_id)
     setTitle(book.title)
     setAuthor(book.author)
     setDescription(book.description ?? '')
@@ -192,6 +208,7 @@ export default function SuggestBookForm({ allBooks = [] }: { allBooks?: Book[] }
   }
 
   function reset() {
+    selectedIdRef.current = null
     setPhase('collapsed')
     setQuery('')
     setResults([])
@@ -475,7 +492,7 @@ export default function SuggestBookForm({ allBooks = [] }: { allBooks?: Book[] }
                   : 'Show your support by marking interest on it below.'}
               </p>
               <button
-                onClick={() => { setTitle(''); setPhase('searching'); setReviveStatus('idle') }}
+                onClick={() => { selectedIdRef.current = null; setTitle(''); setPhase('searching'); setReviveStatus('idle') }}
                 className="text-sm px-3 py-2 rounded-lg"
                 style={{ border: '1px solid #d97706', color: '#92400e', minHeight: '44px' }}
               >
@@ -566,7 +583,7 @@ export default function SuggestBookForm({ allBooks = [] }: { allBooks?: Book[] }
                   {loading ? 'Adding…' : 'Add to pool'}
                 </button>
                 <button
-                  onClick={() => { setTitle(''); setPhase('searching') }}
+                  onClick={() => { selectedIdRef.current = null; setTitle(''); setPhase('searching') }}
                   className="text-sm px-4 py-2.5 rounded-lg"
                   style={{ border: '1px solid var(--border)', color: 'var(--muted)', minHeight: '44px' }}
                 >
