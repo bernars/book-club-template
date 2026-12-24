@@ -101,6 +101,7 @@ describe('scoreTitleMatch', () => {
 const mockFetch = vi.fn()
 
 beforeEach(() => {
+  vi.stubEnv('GOOGLE_BOOKS_API_KEY', 'test-key')
   mockFetch.mockReset()
   mockFetch.mockResolvedValue({ ok: true, json: async () => ({ items: [] }) })
   vi.stubGlobal('fetch', mockFetch)
@@ -110,6 +111,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 
@@ -541,5 +543,44 @@ describe('isKnockoff', () => {
 
   it('does not flag a real book with "guide" in a non-knockoff sense', () => {
     expect(isKnockoff({ title: 'The Hitchhiker\'s Guide to the Galaxy', author: 'Douglas Adams' })).toBe(false)
+  })
+})
+
+// ── Clubs with no Google key ──────────────────────────────────────────────────
+
+describe('GET /api/books/lookup — without a Google key (#304)', () => {
+  const doc = (title: string, author: string, id = 'OL1W') => ({ key: `/works/${id}`, title, author_name: [author] })
+
+  beforeEach(() => vi.stubEnv('GOOGLE_BOOKS_API_KEY', ''))
+
+  it('makes one Open Library request, never Google, and says searches are limited', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ docs: [doc('Pachinko', 'Min Jin Lee')] }) })
+
+    const body = await callRoute('pachinko by min jin lee')
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    const url = new URL(String(mockFetch.mock.calls[0][0]))
+    expect(url.hostname).toBe('openlibrary.org')
+    expect(url.searchParams.get('q')).toBe('pachinko min jin lee')
+    expect(body).toMatchObject({ results: [{ title: 'Pachinko', open_library_id: 'OL1W' }], limited: true })
+  })
+
+  it('ranks an exact title above books that only mention it, and drops study guides', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ docs: [
+        doc('Whistler in the Dark', 'Kathleen Ernst'),
+        doc('Summary of Whistler', 'Quick Reads'),
+        doc('Whistler', 'Ann Patchett'),
+      ] }),
+    })
+
+    const { results } = await callRoute('whistler')
+    expect(results.map((r: { title: string }) => r.title)).toEqual(['Whistler', 'Whistler in the Dark'])
+  })
+
+  it('sets the error flag when Open Library refuses the search', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 403 })
+    expect(await callRoute('pachinko')).toEqual({ results: [], error: true, limited: true })
   })
 })

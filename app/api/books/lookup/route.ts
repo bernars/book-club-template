@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { searchOpenLibrary } from '@/lib/open-library'
 
 export interface BookCandidate {
   title: string
@@ -6,6 +7,8 @@ export interface BookCandidate {
   description: string | null
   cover_url: string | null
   is_nonfiction: boolean
+  /** Set on Open Library results, whose description is fetched separately. */
+  open_library_id?: string
 }
 
 interface GoogleBooksItem {
@@ -221,12 +224,16 @@ async function searchGoogleBooks(query: string): Promise<SearchOutcome> {
 
 /**
  * GET /api/books/lookup?q=<title or URL>
- * Returns up to 8 book candidates from Google Books.
+ * Returns up to 8 book candidates, from Google Books when the club has a
+ * GOOGLE_BOOKS_API_KEY and from Open Library when it doesn't (#304). Google
+ * refuses searches without a key.
  * For URLs, extracts the title from the page first.
  *
- * Response: { results: BookCandidate[], error?: true }
+ * Response: { results: BookCandidate[], error?: true, limited?: true }
  * error: true means the upstream lookup failed and the empty results are NOT
  * a genuine no-match — the UI should say "try again", not "no results".
+ * limited: true means the source allows about one search a second, so a caller
+ * making many (the Goodreads import) must slow down.
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -264,16 +271,21 @@ export async function GET(request: Request) {
   const { title: parsedTitle, author: parsedAuthor } = parseTitleAuthorQuery(searchQuery)
   const normalizedTitle = normalizeNumbers(parsedTitle)
 
+  const useGoogle = !!process.env.GOOGLE_BOOKS_API_KEY
+
   // Run field-restricted searches in parallel, then merge.
   // The phrases are quoted — without quotes Google binds only the first word
   // to the field, so inauthor:ann patchett matched summary knockoffs with
   // "Patchett" in the title instead of the author's actual books.
   // A "Title by Author" query adds a third, more precise combined arm.
-  const arms = [
-    searchGoogleBooks(`intitle:"${normalizedQuery}"`),
-    searchGoogleBooks(`inauthor:"${searchQuery}"`),
-  ]
-  if (parsedAuthor) {
+  // Open Library gets one plain search instead, because of its limit.
+  const arms = useGoogle
+    ? [
+        searchGoogleBooks(`intitle:"${normalizedQuery}"`),
+        searchGoogleBooks(`inauthor:"${searchQuery}"`),
+      ]
+    : [searchOpenLibrary(parsedAuthor ? `${parsedTitle} ${parsedAuthor}` : searchQuery)]
+  if (useGoogle && parsedAuthor) {
     arms.push(searchGoogleBooks(`intitle:"${normalizedTitle}" inauthor:"${parsedAuthor}"`))
   }
   const outcomes = await Promise.all(arms)
@@ -298,7 +310,7 @@ export async function GET(request: Request) {
   // Fallback: when the strict field queries come up thin (new releases and
   // mixed title+author phrasings often miss), let Google's own relevance
   // ranking have a shot with a plain unrestricted query.
-  if (merged.length < 3) {
+  if (useGoogle && merged.length < 3) {
     const fallback = await searchGoogleBooks(searchQuery)
     outcomes.push(fallback)
     addCandidates(fallback.candidates)
@@ -328,11 +340,13 @@ export async function GET(request: Request) {
     (parsedAuthor && scoreTitleMatch(parsedAuthor, candidate.author) > 0 ? AUTHOR_MATCH_BONUS : 0)
   const results = [...merged].sort((a, b) => score(b) - score(a)).slice(0, 8)
 
+  const limited = useGoogle ? {} : { limited: true }
+
   // Distinguish "the book isn't there" from "the lookup failed": only claim
   // no-match when every arm actually answered.
   if (results.length === 0 && outcomes.some(o => o.failed)) {
-    return NextResponse.json({ results: [], error: true })
+    return NextResponse.json({ results: [], error: true, ...limited })
   }
 
-  return NextResponse.json({ results })
+  return NextResponse.json({ results, ...limited })
 }

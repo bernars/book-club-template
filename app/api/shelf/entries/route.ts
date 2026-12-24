@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin'
 import { requireMember } from '@/lib/route-auth'
 import { resolveFinishedDate } from '@/lib/data-server'
 import type { BookCandidate } from '@/app/api/books/lookup/route'
+import { getOpenLibraryDescription } from '@/lib/open-library'
 
 /**
  * POST /api/shelf/entries
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
       // Known book — may have a past club meeting date
       resolvedFinishedDate = await resolveFinishedDate(existingBookId)
     } else {
-      // New book from Google Books — no past meeting possible
+      // New book from a search — no past meeting possible
       resolvedFinishedDate = new Date().toISOString().split('T')[0]
     }
   }
@@ -124,7 +125,7 @@ async function findOrCreateBook(bookData: BookCandidate): Promise<string | null>
       title: bookData.title.trim(),
       author: bookData.author.trim(),
       cover_url: bookData.cover_url ?? null,
-      description: bookData.description ?? null,
+      description: bookData.description ?? (await getOpenLibraryDescription(bookData.open_library_id)),
       archived: true, // prevents it from appearing in suggestion pools
     })
     .select('id')

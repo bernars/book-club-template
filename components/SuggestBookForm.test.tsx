@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SuggestBookForm from './SuggestBookForm'
 import type { Book } from '@/lib/types'
@@ -298,5 +298,37 @@ describe('SuggestBookForm — lookup failure state', () => {
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(/Book search is having trouble/i)
     }, { timeout: 2000 })
+  }, 10000)
+})
+
+// ── Synopsis for Open Library results ─────────────────────────────────────────
+
+describe('SuggestBookForm — Open Library synopsis (#304)', () => {
+  const result = { title: 'Found Book', author: 'Found Author', cover_url: null, description: null, is_nonfiction: false, open_library_id: 'OL1W' }
+
+  async function pickBook(description: Promise<{ json: () => Promise<unknown> }>) {
+    mockFetch.mockImplementation((url: string) =>
+      url.startsWith('/api/books/description')
+        ? description
+        : Promise.resolve({ ok: true, json: async () => ({ results: [result] }) })
+    )
+    render(<SuggestBookForm />)
+    await userEvent.click(screen.getByRole('button', { name: /Suggest a book/i }))
+    await userEvent.type(screen.getByRole('textbox', { name: /Search for a book/i }), 'Fo')
+    await userEvent.click(await screen.findByRole('option', { name: /Found Book/i }, { timeout: 2000 }))
+  }
+
+  it('fills in the synopsis after a book is picked', async () => {
+    await pickBook(Promise.resolve({ json: async () => ({ description: 'A good one.' }) }))
+    await waitFor(() => expect(screen.getByLabelText(/Synopsis/i)).toHaveValue('A good one.'))
+    expect(mockFetch).toHaveBeenCalledWith('/api/books/description?id=OL1W')
+  }, 10000)
+
+  it("keeps what the member typed when the synopsis arrives later", async () => {
+    let arrive = (_: { json: () => Promise<unknown> }) => {}
+    await pickBook(new Promise(resolve => { arrive = resolve }))
+    await userEvent.type(screen.getByLabelText(/Synopsis/i), 'Mine')
+    await act(async () => arrive({ json: async () => ({ description: 'Theirs' }) }))
+    expect(screen.getByLabelText(/Synopsis/i)).toHaveValue('Mine')
   }, 10000)
 })
