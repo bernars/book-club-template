@@ -44,6 +44,7 @@ vi.mock('next/server', () => ({
 }))
 
 vi.mock('@/lib/data-server', () => ({
+  getClubToday: async () => new Date().toISOString().slice(0, 10),
   resolveFinishedDate: vi.fn().mockResolvedValue('2023-11-04'),
 }))
 

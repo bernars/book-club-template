@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin'
 import { databaseUnavailable, requireAdmin, requireMember } from '@/lib/route-auth'
 import { ERROR_CODES } from '@/lib/shared-messages'
 import { isQuestionsClosed } from '@/lib/utils'
+import { getClubToday } from '@/lib/data-server'
 
 /**
  * PATCH /api/questions/[id]
@@ -48,7 +49,7 @@ export async function PATCH(
 
   const meetingRaw = question.meeting as unknown as { date: string } | { date: string }[] | null
   const meetingDate = Array.isArray(meetingRaw) ? meetingRaw[0]?.date : meetingRaw?.date
-  if (!meetingDate || isQuestionsClosed(meetingDate)) {
+  if (!meetingDate || isQuestionsClosed(meetingDate, await getClubToday())) {
     return NextResponse.json({ error: 'Question window has closed for this meeting', code: ERROR_CODES.questionWindowClosed }, { status: 400 })
   }
 

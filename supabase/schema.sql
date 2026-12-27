@@ -105,6 +105,7 @@ CREATE TABLE public.club_settings (
     library_author_search_url text,
     setup_completed_at timestamp with time zone,
     join_request_emailed_at timestamp with time zone,
+    time_zone text,
     CONSTRAINT club_settings_id_check CHECK (id),
     CONSTRAINT club_settings_meeting_anchor_month_check CHECK (((meeting_anchor_month >= 0) AND (meeting_anchor_month <= 11))),
     CONSTRAINT club_settings_meeting_interval_months_check CHECK ((meeting_interval_months = ANY (ARRAY[1, 2, 3, 4, 6, 12]))),
@@ -1462,7 +1463,8 @@ INSERT INTO public.applied_migrations (id) VALUES
     ('028'),
     ('029'),
     ('030'),
-    ('031')
+    ('031'),
+    ('032')
 ON CONFLICT (id) DO NOTHING;
 
 

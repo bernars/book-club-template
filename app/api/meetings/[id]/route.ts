@@ -6,7 +6,7 @@ import { ERROR_CODES } from '@/lib/shared-messages'
 import { getRequestMember } from '@/lib/member-auth'
 import { MemberLookupError } from '@/lib/member-lookup-error'
 import { databaseUnavailable } from '@/lib/route-auth'
-import { sendMeetingDateChangedEmail } from '@/lib/data-server'
+import { getClubToday, sendMeetingDateChangedEmail } from '@/lib/data-server'
 import { isPastMeeting } from '@/lib/utils'
 
 /**
@@ -176,7 +176,7 @@ export async function DELETE(
   // A meeting that has already happened is the club's record; deleting it would
   // cascade its ratings away. Undoing a past meeting is cancellation territory
   // (#181/#182), not deletion.
-  if (isPastMeeting(meeting)) {
+  if (isPastMeeting(meeting, await getClubToday())) {
     return NextResponse.json(
       { error: 'This meeting has already happened and is part of the club\'s record, so it can\'t be deleted.', code: ERROR_CODES.meetingInPast },
       { status: 409 }

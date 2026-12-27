@@ -4,6 +4,7 @@ import AdminMessage from '@/components/AdminMessage'
 import { useState, useEffect } from 'react'
 import { flushSync } from 'react-dom'
 import { formatShortDate, isUpcomingMeeting } from '@/lib/utils'
+import { useClubToday } from '@/lib/ClubSettingsContext'
 import { useMember } from '@/lib/MemberContext'
 import { votesNeeded } from '@/lib/vote-minimum'
 import type { Meeting, Member, Book, VoteRound } from '@/lib/types'
@@ -71,6 +72,7 @@ export function initialAdminView(tabParam?: string): { section: Section; tab: Ta
 }
 
 export default function AdminDashboard({ initialTab }: { initialTab?: string } = {}) {
+  const today = useClubToday()
   const [section, setSection] = useState<Section>(() => initialAdminView(initialTab).section)
   const [tab, setTab] = useState<Tab>(() => initialAdminView(initialTab).tab)
   const [meetings, setMeetings] = useState<Meeting[]>([])
@@ -133,7 +135,7 @@ export default function AdminDashboard({ initialTab }: { initialTab?: string } =
   }
 
   const blocked = loadError && !STANDALONE_TABS.includes(tab)
-  const upcomingMeeting = meetings.find(m => isUpcomingMeeting(m))
+  const upcomingMeeting = meetings.find(m => isUpcomingMeeting(m, today))
 
   return (
     <div className="space-y-6">
@@ -225,7 +227,7 @@ export default function AdminDashboard({ initialTab }: { initialTab?: string } =
             {tab === 'past' && <MeetingsPast members={members} books={books} />}
             {tab === 'vote' && (
               <VoteRoundManager
-                meetings={meetings.filter(m => isUpcomingMeeting(m) && !m.book_id)}
+                meetings={meetings.filter(m => isUpcomingMeeting(m, today) && !m.book_id)}
                 activeRound={activeRound}
                 voteCount={voteCount}
                 quorum={votesNeeded(members.filter(m => m.is_active).length)}
@@ -253,6 +255,7 @@ export default function AdminDashboard({ initialTab }: { initialTab?: string } =
  * PATCH /api/members/[id].
  */
 export function MembersManager({ meetings }: { meetings: Meeting[] }) {
+  const today = useClubToday()
   const { memberId: currentMemberId } = useMember()
   const [members, setMembers] = useState<Member[]>([])
   const [loading, setLoading] = useState(true)
@@ -304,7 +307,7 @@ export function MembersManager({ meetings }: { meetings: Meeting[] }) {
   /** The upcoming meeting this person is hosting, if any — the one real
    *  consequence of removing them, so the confirmation names it. */
   function upcomingHosted(memberId: string): Meeting | undefined {
-    return meetings.find(m => isUpcomingMeeting(m) && m.host_id === memberId)
+    return meetings.find(m => isUpcomingMeeting(m, today) && m.host_id === memberId)
   }
 
   async function handleAdd() {

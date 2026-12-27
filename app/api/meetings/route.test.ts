@@ -22,6 +22,7 @@ const { mockJson, mockFrom, mockIsAdmin, chain } = vi.hoisted(() => {
 
 vi.mock('next/server', () => ({ NextResponse: { json: mockJson } }))
 vi.mock('@/lib/supabase-admin', () => ({ supabaseAdmin: { from: mockFrom } }))
+vi.mock('@/lib/data-server', () => ({ getClubToday: async () => '2026-12-23' }))
 vi.mock('@/lib/admin-auth', () => ({ isAdminGranted: mockIsAdmin }))
 
 import { GET } from './route'
@@ -45,7 +46,7 @@ describe('GET /api/meetings', () => {
   // date passed, not cancelled, has a book.
   it('when=past filters by date, excludes cancelled, and requires a book', async () => {
     await GET(req('http://x/api/meetings?when=past'))
-    expect(chain.lt).toHaveBeenCalledWith('date', expect.any(String))
+    expect(chain.lt).toHaveBeenCalledWith('date', '2026-12-23')
     expect(chain.neq).toHaveBeenCalledWith('status', 'cancelled')
     expect(chain.not).toHaveBeenCalledWith('book_id', 'is', null)
     expect(chain.eq).not.toHaveBeenCalled()
@@ -53,7 +54,7 @@ describe('GET /api/meetings', () => {
 
   it('when=upcoming filters by date and excludes cancelled, regardless of the completion flag', async () => {
     await GET(req('http://x/api/meetings?when=upcoming'))
-    expect(chain.gte).toHaveBeenCalledWith('date', expect.any(String))
+    expect(chain.gte).toHaveBeenCalledWith('date', '2026-12-23')
     expect(chain.neq).toHaveBeenCalledWith('status', 'cancelled')
     expect(chain.eq).not.toHaveBeenCalled()
   })

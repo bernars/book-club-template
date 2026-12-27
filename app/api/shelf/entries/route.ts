@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { requireMember } from '@/lib/route-auth'
-import { resolveFinishedDate } from '@/lib/data-server'
+import { getClubToday, resolveFinishedDate } from '@/lib/data-server'
 import type { BookCandidate } from '@/app/api/books/lookup/route'
 import { getOpenLibraryDescription } from '@/lib/open-library'
 
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       resolvedFinishedDate = await resolveFinishedDate(existingBookId)
     } else {
       // New book from a search — no past meeting possible
-      resolvedFinishedDate = new Date().toISOString().split('T')[0]
+      resolvedFinishedDate = await getClubToday()
     }
   }
 

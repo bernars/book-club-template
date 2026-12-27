@@ -46,6 +46,7 @@ vi.mock('resend', () => ({
 }))
 
 import { logReminderSent, advanceVoteRoundToVoting, sendVoteEmailDirect, resolveFinishedDate, getActiveVoteRoundServer, getBookByIdServer, getMeetingsForBookServer, updateVoteRoundCloseDate, getPastMeetingsServer, getFutureMeetingsServer } from './data-server'
+import { clubToday } from './club-date'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -168,6 +169,7 @@ describe('getMeetingsForBookServer', () => {
 
 describe('resolveFinishedDate', () => {
   it('returns the past meeting date when one exists for the book', async () => {
+    mockMaybySingle.mockResolvedValueOnce({ data: null }) // club settings: none saved
     mockMaybySingle.mockResolvedValueOnce({ data: { date: '2023-11-04' } })
     const result = await resolveFinishedDate('book-1')
     expect(result).toBe('2023-11-04')
@@ -177,9 +179,10 @@ describe('resolveFinishedDate', () => {
   })
 
   it('returns today when the book has no past meeting', async () => {
+    mockMaybySingle.mockResolvedValueOnce({ data: null }) // club settings: none saved
     mockMaybySingle.mockResolvedValueOnce({ data: null })
     const result = await resolveFinishedDate('book-no-meeting')
-    const today = new Date().toISOString().split('T')[0]
+    const today = clubToday({ time_zone: null })
     expect(result).toBe(today)
   })
 })

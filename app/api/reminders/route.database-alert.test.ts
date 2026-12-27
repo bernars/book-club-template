@@ -14,6 +14,7 @@ vi.mock('@/lib/cron-auth', () => ({ isCronRequest: () => true }))
 vi.mock('@/lib/setup-checks', () => ({ recordCronRun: async () => ({ error: null }) }))
 vi.mock('@/lib/join-request-notify', () => ({ notifyAdminsOfJoinRequests: async () => ({ sent: false, error: null }) }))
 vi.mock('@/lib/data-server', () => ({
+  getClubToday: async () => new Date().toISOString().slice(0, 10),
   logReminderSent: async () => ({ error: null }),
   sendIndividualEmails: async () => ({ error: null }),
 }))

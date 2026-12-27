@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useClubToday } from '@/lib/ClubSettingsContext'
 import { useMember } from '@/lib/MemberContext'
 import { getShelfForMember } from '@/lib/data'
 import type { Book, ShelfState } from '@/lib/types'
@@ -23,6 +24,7 @@ export default function UpcomingBookNudge({
   meetingDate: string
 }) {
   const { memberId } = useMember()
+  const today = useClubToday()
   const [shelfState, setShelfState] = useState<ShelfState | 'not_on_shelf' | 'loading'>('loading')
 
   useEffect(() => {
@@ -37,8 +39,7 @@ export default function UpcomingBookNudge({
   if (!memberId) return null
   if (shelfState === 'loading') return null
   if (ACTIVE_STATES.includes(shelfState as ShelfState)) return null
-  const isPast = new Date(meetingDate) < new Date(new Date().toISOString().split('T')[0])
-  if (isPast) return null
+  if (meetingDate < today) return null
 
   const isQueued = shelfState === 'want_to_read'
 

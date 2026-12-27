@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import {
+  getClubToday,
   getMeetingServer,
   getOpenSchedulePollServer,
   getMemberOptionsServer,
@@ -29,13 +30,13 @@ export default async function MeetingDetailPage({
   params: Promise<{ meetingId: string }>
 }) {
   const { meetingId } = await params
-  const meeting = await getMeetingServer(meetingId)
+  const [meeting, today] = await Promise.all([getMeetingServer(meetingId), getClubToday()])
   if (!meeting) notFound()
 
   // Past-ness is derived from the date, not a completion flag: a meeting whose
   // date has passed, that has a book and wasn't cancelled, is past and opens
   // ratings on its own (#181).
-  if (isPastMeeting(meeting)) {
+  if (isPastMeeting(meeting, today)) {
     return <PastMeetingDetail meetingId={meetingId} />
   }
 
@@ -45,7 +46,7 @@ export default async function MeetingDetailPage({
 // ── Upcoming ──────────────────────────────────────────────────────────────────
 
 async function UpcomingMeetingDetail({ meetingId }: { meetingId: string }) {
-  const [meeting, poll, allMembers, lastHost, futureMeetings, hostNotes] =
+  const [meeting, poll, allMembers, lastHost, futureMeetings, hostNotes, today] =
     await Promise.all([
       getMeetingServer(meetingId),
       getOpenSchedulePollServer(meetingId),
@@ -53,13 +54,14 @@ async function UpcomingMeetingDetail({ meetingId }: { meetingId: string }) {
       getLastHostServer(),
       getFutureMeetingsServer(),
       getHostNotesForVisitor(meetingId),
+      getClubToday(),
     ])
 
   if (!meeting) notFound()
 
   const book = meeting.book
   const rsvps = meeting.rsvps ?? []
-  const days = daysUntil(meeting.date)
+  const days = daysUntil(meeting.date, today)
 
   // The book is the club's current pick only if this is the soonest upcoming
   // meeting that has a book; a later one is a plain club selection (#205).

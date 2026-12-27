@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useClubToday } from '@/lib/ClubSettingsContext'
 import { SHELF_STATE_LABELS, RATING_TIER_LABELS } from '@/lib/types'
 import type { ShelfEntry, ShelfState, RatingTier, Tag } from '@/lib/types'
 import type { BookCandidate } from '@/app/api/books/lookup/route'
@@ -34,9 +35,8 @@ export default function ShelfAddSheet(props: Props) {
 
   const [state, setState] = useState<ShelfState>(initial?.state ?? 'want_to_read')
   const [ratingTier, setRatingTier] = useState<RatingTier | null>(initial?.rating_tier ?? null)
-  const [finishedDate, setFinishedDate] = useState(
-    initial?.finished_date ?? new Date().toISOString().split('T')[0]
-  )
+  const today = useClubToday()
+  const [finishedDate, setFinishedDate] = useState(initial?.finished_date ?? today)
   const [personalNote, setPersonalNote] = useState(initial?.personal_note ?? '')
   const [isVisibleToClub, setIsVisibleToClub] = useState(initial?.is_visible_to_club ?? true)
   const [tags, setTags] = useState<Tag[]>(initial?.tags ?? [])

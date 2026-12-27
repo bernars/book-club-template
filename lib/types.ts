@@ -232,6 +232,8 @@ export type ClubSettings = {
   /** Which month the interval counts from (0 = January). Ignored when the interval is 1. */
   meeting_anchor_month: number
   runway_months: number
+  /** The club's time zone ("America/Los_Angeles"), or null until setup asks for it. */
+  time_zone: string | null
   /** The club's display name, or null to fall back to the generic default. */
   club_name: string | null
   /** The library whose catalog books link to, or null when none is configured. */

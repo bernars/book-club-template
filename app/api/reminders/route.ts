@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin as supabase } from '@/lib/supabase-admin'
-import { logReminderSent, sendIndividualEmails } from '@/lib/data-server'
+import { getClubToday, logReminderSent, sendIndividualEmails } from '@/lib/data-server'
 import { buildTwoDaysReminderEmail, buildTwoWeeksReminderEmail, buildBookRatingPromptEmail, buildDatabaseAlertEmail } from '@/lib/email-templates'
 import type { BuiltEmail } from '@/lib/email-templates'
 import { isCronRequest } from '@/lib/cron-auth'
@@ -8,7 +8,8 @@ import { getEmailSender } from '@/lib/email-config'
 import { appBaseUrl } from '@/lib/app-url'
 import { notifyAdminsOfJoinRequests } from '@/lib/join-request-notify'
 import { recordCronRun } from '@/lib/setup-checks'
-import { differenceInDays, parseISO } from 'date-fns'
+import { daysUntil } from '@/lib/utils'
+import { format, parseISO, subDays } from 'date-fns'
 
 // This route is called by a cron job (e.g. Vercel Cron) to send reminders.
 // Authorised by the Authorization header Vercel sends, not a URL secret (#174).
@@ -23,9 +24,7 @@ export async function GET(request: Request) {
   // records how the run ended.
   await recordCronRun('reminders')
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const todayStr = today.toISOString().split('T')[0]
+  const today = await getClubToday()
 
   // A read that fails returns { data: null, error }. Reading only `data` made
   // a failure look like an empty answer: "no members", "not sent yet" (so the
@@ -96,15 +95,14 @@ export async function GET(request: Request) {
     .from('meetings')
     .select('*, book:books(*), host:members!meetings_host_id_fkey(id, name)')
     .eq('status', 'upcoming')
-    .gte('date', todayStr)
+    .gte('date', today)
   if (meetingsError) {
     console.error('Reminders: failed to load upcoming meetings:', meetingsError)
     failures.push('upcoming meetings')
   }
 
   for (const meeting of meetings ?? []) {
-    const meetingDate = parseISO(meeting.date)
-    const daysUntil = differenceInDays(meetingDate, today)
+    const daysAway = daysUntil(meeting.date, today)
 
     const reminderTypes: Array<{ days: number; type: 'two_weeks' | 'two_days' }> = [
       { days: 14, type: 'two_weeks' },
@@ -112,7 +110,7 @@ export async function GET(request: Request) {
     ]
 
     for (const { days, type } of reminderTypes) {
-      if (daysUntil !== days) continue
+      if (daysAway !== days) continue
 
       // Check if already sent
       const { data: existing, error: existingError } = await supabase
@@ -189,14 +187,13 @@ export async function GET(request: Request) {
   // A meeting whose date has passed, has a book, and wasn't cancelled opens for
   // ratings on its own (#181). Prompt the club to rate it. A 7-day window means
   // a missed cron run still gets caught, without prompting for ancient meetings.
-  const sevenDaysAgo = new Date(today)
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+  const sevenDaysAgo = format(subDays(parseISO(today), 7), 'yyyy-MM-dd')
 
   const { data: recentPast, error: recentPastError } = await supabase
     .from('meetings')
     .select('id, book:books(title, author)')
-    .lt('date', todayStr)
-    .gte('date', sevenDaysAgo.toISOString().split('T')[0])
+    .lt('date', today)
+    .gte('date', sevenDaysAgo)
     .neq('status', 'cancelled')
     .not('book_id', 'is', null)
   if (recentPastError) {

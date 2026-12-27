@@ -22,7 +22,7 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
 
-const selectStyle = {
+export const selectStyle = {
   display: 'inline-block',
   verticalAlign: 'middle',
   margin: '0 0.15rem',

@@ -54,7 +54,7 @@ export const EXPECTED_COLUMNS: Record<ExpectedTable, readonly string[]> = {
   club_settings: [
     'id', 'meeting_ordinal', 'meeting_weekday', 'runway_months', 'updated_at', 'meeting_interval_months',
     'meeting_anchor_month', 'join_code', 'club_name', 'library_name', 'library_search_url',
-    'library_author_search_url', 'setup_completed_at', 'join_request_emailed_at',
+    'library_author_search_url', 'setup_completed_at', 'join_request_emailed_at', 'time_zone',
   ],
   cron_runs: ['job', 'last_run_at', 'last_status'],
   discussion_questions: ['id', 'meeting_id', 'question_text', 'asked_by', 'created_at'],
@@ -93,4 +93,4 @@ export const EXPECTED_COLUMNS: Record<ExpectedTable, readonly string[]> = {
  * lib/expected-tables.test.ts fails if this list, the files in
  * supabase/migrations/, and the numbers schema.sql records ever disagree.
  */
-export const EXPECTED_MIGRATIONS: readonly string[] = ['028', '029', '030', '031']
+export const EXPECTED_MIGRATIONS: readonly string[] = ['028', '029', '030', '031', '032']

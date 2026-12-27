@@ -1,4 +1,4 @@
-import { format, parseISO, differenceInDays } from 'date-fns'
+import { format, parseISO, differenceInCalendarDays } from 'date-fns'
 import type { Meeting, VoteRound, ClubStatus, ClubSettings } from '@/lib/types'
 
 export function formatDate(dateStr: string): string {
@@ -36,6 +36,7 @@ export const DEFAULT_CLUB_SETTINGS = {
   meeting_interval_months: 1,
   meeting_anchor_month: 0,
   runway_months: 12,
+  time_zone: null,
   club_name: null,
   library_name: null,
   library_search_url: null,
@@ -150,10 +151,13 @@ export function formatFinishedDate(dateStr: string): string {
   return format(new Date(year, month - 1, day), 'MMMM d, yyyy')
 }
 
-export function daysUntil(dateStr: string): number {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return differenceInDays(parseISO(dateStr), today)
+/**
+ * Whole days from today to a YYYY-MM-DD date: 0 is today, 1 is tomorrow.
+ * `today` is the club's date (lib/club-date.ts), never the date on the computer
+ * running this (#306).
+ */
+export function daysUntil(dateStr: string, today: string): number {
+  return differenceInCalendarDays(parseISO(dateStr), parseISO(today))
 }
 
 /** Returns true when a meeting is close enough that attendance/host info
@@ -225,23 +229,6 @@ export function libraryAuthorUrl(
 }
 
 /**
- * Computes a map of bookId → ClubStatus from meeting and vote round data.
- * Priority: current-pick > club-selection > up-for-vote > in-pool
- */
-/**
- * Today as a YYYY-MM-DD string. Matches the UTC-date convention the meeting
- * queries use for the past/upcoming boundary, so all surfaces agree on when a
- * meeting flips from upcoming to past.
- *
- * Note: this boundary is UTC, not the club's timezone. See #181's follow-up on
- * making it timezone-aware ("morning after" in Pacific rather than at UTC
- * midnight). Kept consistent with the existing queries for now.
- */
-export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
-/**
  * A meeting is "past" — it happened and its book is open for ratings — once its
  * date has passed, it wasn't cancelled, and it has a book. A book is the proof a
  * real meeting happened: an empty generated slot that ages out has no book and
@@ -249,7 +236,7 @@ export function todayISO(): string {
  */
 export function isPastMeeting(
   m: Pick<Meeting, 'status' | 'book_id' | 'date'>,
-  today: string = todayISO()
+  today: string
 ): boolean {
   return m.status !== 'cancelled' && !!m.book_id && m.date < today
 }
@@ -261,16 +248,20 @@ export function isPastMeeting(
  */
 export function isUpcomingMeeting(
   m: Pick<Meeting, 'status' | 'date'>,
-  today: string = todayISO()
+  today: string
 ): boolean {
   return m.status !== 'cancelled' && m.date >= today
 }
 
+/**
+ * Computes a map of bookId → ClubStatus from meeting and vote round data.
+ * Priority: current-pick > club-selection > up-for-vote > in-pool
+ */
 export function computeClubStatuses(
   meetings: Meeting[],
   activeVoteRound: VoteRound | null,
-  poolBookIds?: Set<string>,
-  today: string = todayISO()
+  poolBookIds: Set<string> | undefined,
+  today: string
 ): Record<string, ClubStatus> {
   const statuses: Record<string, ClubStatus> = {}
 
@@ -329,14 +320,11 @@ export function isVoteRoundExpired(round: VoteRound, now: Date = new Date()): bo
 
 /**
  * Returns true if the discussion question window has closed for a meeting.
- * Questions are open through the day after the meeting date (local time).
+ * Questions are open through the day after the meeting, by the club's date.
  * e.g. meeting on April 4 → questions open April 4 + 5, closed from April 6 onward.
  */
-export function isQuestionsClosed(meetingDate: string): boolean {
-  const [y, m, d] = meetingDate.split('-').map(Number)
-  // Closed once local midnight of (meeting date + 2) has passed
-  const closedAt = new Date(y, m - 1, d + 2)
-  return new Date() >= closedAt
+export function isQuestionsClosed(meetingDate: string, today: string): boolean {
+  return daysUntil(meetingDate, today) <= -2
 }
 
 /** The domain of an email address, bare or with a name: "Books <a@b.com>" gives "b.com". */

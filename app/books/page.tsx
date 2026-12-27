@@ -1,15 +1,16 @@
-import { getSuggestionsServer, getFutureMeetingsServer, getActiveVoteRoundServer, getPastMeetingsServer, getMembersServer, getAllClubShelfEntries } from '@/lib/data-server'
+import { getSuggestionsServer, getFutureMeetingsServer, getActiveVoteRoundServer, getPastMeetingsServer, getMembersServer, getAllClubShelfEntries, getClubToday } from '@/lib/data-server'
 import BooksPageView from '@/components/BooksPageView'
 import { computeClubStatuses } from '@/lib/utils'
 
 export default async function BooksPage() {
-  const [pastMeetings, suggestions, futureMeetings, activeVoteRound, clubShelfEntries, members] = await Promise.all([
+  const [pastMeetings, suggestions, futureMeetings, activeVoteRound, clubShelfEntries, members, today] = await Promise.all([
     getPastMeetingsServer(),
     getSuggestionsServer(),
     getFutureMeetingsServer(),
     getActiveVoteRoundServer(),
     getAllClubShelfEntries(),
     getMembersServer(),
+    getClubToday(),
   ])
   const pastReads = pastMeetings.filter(m => m.book_id && m.book)
 
@@ -31,7 +32,7 @@ export default async function BooksPage() {
       .map(b => b.id)
   )
 
-  const clubStatuses = computeClubStatuses(meetingBooks, activeVoteRound, poolBookIds)
+  const clubStatuses = computeClubStatuses(meetingBooks, activeVoteRound, poolBookIds, today)
 
   return (
     <BooksPageView

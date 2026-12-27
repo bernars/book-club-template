@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, type ReactNode } from 'react'
+import { clubToday } from '@/lib/club-date'
 import type { ClubSettings } from '@/lib/types'
 
 /**
@@ -22,6 +23,7 @@ const FALLBACK_SETTINGS: ClubSettings = {
   meeting_interval_months: 1,
   meeting_anchor_month: 0,
   runway_months: 12,
+  time_zone: null,
   club_name: null,
   library_name: null,
   library_search_url: null,
@@ -43,4 +45,9 @@ export function ClubSettingsProvider({
 
 export function useClubSettings() {
   return useContext(ClubSettingsContext)
+}
+
+/** Today's date where the club is, as YYYY-MM-DD. */
+export function useClubToday(): string {
+  return clubToday(useClubSettings())
 }
