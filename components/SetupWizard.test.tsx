@@ -23,6 +23,7 @@ const SAVED = {
   meeting_interval_months: 1,
   meeting_anchor_month: 0,
   runway_months: 12,
+  time_zone: 'America/New_York' as string | null,
   club_name: null as string | null,
   library_name: null,
   library_search_url: null,
@@ -552,5 +553,59 @@ describe('the organizer signing in', () => {
     mockUseMember.mockReturnValue({ isAdmin: true, isLoadingAuth: false })
     rerender(<SetupWizard waiting={WAITING} />)
     expect(await heading("Get a domain for your club's emails")).toBeInTheDocument()
+  })
+})
+
+describe('the time zone on the schedule step', () => {
+  /** What the browser reports. The tests run in UTC, which the app treats as no answer. */
+  function browserIn(timeZone: string) {
+    const real = Intl.DateTimeFormat.prototype.resolvedOptions
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...real.call(this), timeZone }
+    })
+  }
+  const picker = () => screen.getByLabelText("The club's time zone is") as HTMLSelectElement
+  const SUGGESTED = /Your browser suggested this one\./
+
+  async function openScheduleStep(saved: string | null) {
+    const calls = stubServer({ saved: { time_zone: saved } })
+    render(<SetupWizard />)
+    await screen.findByRole('heading', { level: 1 })
+    await advance(1)
+    return calls
+  }
+
+  it("suggests the browser's time zone, says so, and saves it", async () => {
+    browserIn('Europe/London')
+    const calls = await openScheduleStep(null)
+    expect(picker().selectedOptions[0].textContent).toMatch(/\(London\)$/)
+    expect(screen.getByText(SUGGESTED)).toBeInTheDocument()
+    await advance(1)
+    expect(puts(calls).at(-1)?.body).toMatchObject({ time_zone: 'Europe/London' })
+  })
+
+  it("doesn't call a different choice the browser's suggestion", async () => {
+    browserIn('Europe/London')
+    const calls = await openScheduleStep(null)
+    await userEvent.selectOptions(picker(), 'Asia/Tokyo')
+    expect(screen.queryByText(SUGGESTED)).not.toBeInTheDocument()
+    await advance(1)
+    expect(puts(calls).at(-1)?.body).toMatchObject({ time_zone: 'Asia/Tokyo' })
+  })
+
+  it('keeps a saved time zone rather than the browser\'s', async () => {
+    browserIn('Europe/London')
+    await openScheduleStep('America/New_York')
+    expect(picker().value).toBe('America/New_York')
+    expect(screen.queryByText(SUGGESTED)).not.toBeInTheDocument()
+  })
+
+  it("asks for one before continuing when the browser doesn't say", async () => {
+    await openScheduleStep(null)
+    expect(picker().selectedOptions[0].textContent).toBe('Choose a time zone')
+    expect(screen.queryByText(SUGGESTED)).not.toBeInTheDocument()
+    expect(continueButton()).toBeDisabled()
+    await userEvent.selectOptions(picker(), 'America/Chicago')
+    expect(continueButton()).toBeEnabled()
   })
 })

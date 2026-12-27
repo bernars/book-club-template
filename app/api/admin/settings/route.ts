@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { requireAdmin } from '@/lib/route-auth'
 import { getClubSettings } from '@/lib/data-server'
+import { isTimeZone } from '@/lib/club-date'
 import { MEETING_ORDINALS, MEETING_INTERVALS } from '@/lib/utils'
 import type { ClubSettings } from '@/lib/types'
 
@@ -29,7 +30,11 @@ export async function GET() {
 // What the general settings save may write. setup_completed_at is deliberately
 // absent: this route upserts the whole object it validates, so including it
 // would let every ordinary settings save wipe the setup-finished marker.
-type EditableSettings = Omit<ClubSettings, 'setup_completed_at'>
+//
+// time_zone is written only when it's sent, so a page left open since before the
+// setting existed can't clear it.
+type EditableSettings = Omit<ClubSettings, 'setup_completed_at' | 'time_zone'> &
+  Partial<Pick<ClubSettings, 'time_zone'>>
 
 function validate(body: unknown): { settings: EditableSettings } | { error: string } {
   if (!body || typeof body !== 'object') return { error: 'Invalid request body' }
@@ -61,6 +66,12 @@ function validate(body: unknown): { settings: EditableSettings } | { error: stri
     return { error: 'runway_months must be an integer from 1 to 24' }
   }
 
+  const timeZoneResult = optionalText(b.time_zone, 'time_zone')
+  if ('error' in timeZoneResult) return timeZoneResult
+  if (timeZoneResult.value && !isTimeZone(timeZoneResult.value)) {
+    return { error: 'time_zone must be a time zone name like America/Los_Angeles' }
+  }
+
   // Free-text club config. Optional and nullable: an empty or absent value
   // stores null, which the helpers read as "not configured".
   const clubNameResult = optionalText(b.club_name, 'club_name')
@@ -82,6 +93,7 @@ function validate(body: unknown): { settings: EditableSettings } | { error: stri
       meeting_interval_months: interval as number,
       meeting_anchor_month: anchor as number,
       runway_months: runway as number,
+      ...(b.time_zone !== undefined && { time_zone: timeZoneResult.value }),
       club_name: clubNameResult.value,
       library_name: libraryNameResult.value,
       library_search_url: searchUrlResult.value,
@@ -147,7 +159,7 @@ export async function PUT(request: Request) {
       { id: true, ...result.settings, updated_at: new Date().toISOString() },
       { onConflict: 'id' }
     )
-    .select('meeting_ordinal, meeting_weekday, meeting_interval_months, meeting_anchor_month, runway_months, club_name, library_name, library_search_url, library_author_search_url, setup_completed_at')
+    .select('meeting_ordinal, meeting_weekday, meeting_interval_months, meeting_anchor_month, runway_months, time_zone, club_name, library_name, library_search_url, library_author_search_url, setup_completed_at')
     .single()
 
   if (error) {

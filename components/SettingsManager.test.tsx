@@ -10,6 +10,7 @@ const MONTHLY = {
   meeting_interval_months: 1,
   meeting_anchor_month: 0,
   runway_months: 12,
+  time_zone: 'America/Los_Angeles',
   club_name: null,
   library_name: null,
   library_search_url: null,
@@ -42,6 +43,19 @@ describe('SettingsManager', () => {
     const dates = within(preview).getAllByText(/\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/)
     expect(dates.length).toBeGreaterThan(0)
     expect(within(preview).getByText(/·/)).toBeInTheDocument()
+  })
+
+  it('shows the saved time zone and saves a new choice', async () => {
+    const fetchMock = mockFetchOnce(MONTHLY)
+    vi.stubGlobal('fetch', fetchMock)
+    render(<SettingsManager />)
+    const picker = (await screen.findByLabelText("The club's time zone is")) as HTMLSelectElement
+    expect(picker.selectedOptions[0].textContent).toBe('Pacific Time (Los Angeles)')
+
+    await userEvent.selectOptions(picker, 'America/New_York')
+    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    const [, init] = fetchMock.mock.calls.at(-1)!
+    expect(JSON.parse(init.body)).toMatchObject({ time_zone: 'America/New_York' })
   })
 
   it('reveals the anchor-month control only above a monthly interval', async () => {

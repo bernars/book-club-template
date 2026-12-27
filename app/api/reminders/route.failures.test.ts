@@ -39,7 +39,7 @@ vi.mock('@/lib/supabase-admin', () => ({ supabaseAdmin: { from: mockFrom } }))
 vi.mock('@/lib/cron-auth', () => ({ isCronRequest: () => true }))
 // The join-request catch-up (#226) has its own test file; keep it inert here.
 vi.mock('@/lib/join-request-notify', () => ({ notifyAdminsOfJoinRequests: async () => ({ sent: false, error: null }) }))
-vi.mock('@/lib/data-server', () => ({ logReminderSent: mockLog, sendIndividualEmails: mockSend }))
+vi.mock('@/lib/data-server', () => ({ getClubToday: async () => new Date().toISOString().slice(0, 10), logReminderSent: mockLog, sendIndividualEmails: mockSend }))
 
 import { GET } from './route'
 

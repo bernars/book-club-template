@@ -16,7 +16,7 @@ vi.mock('resend', () => ({ Resend: class { emails = { send: vi.fn() }; batch = {
 vi.mock('@/lib/cron-auth', () => ({ isCronRequest: () => true }))
 vi.mock('@/lib/setup-checks', () => ({ recordCronRun: mockRecord }))
 vi.mock('@/lib/join-request-notify', () => ({ notifyAdminsOfJoinRequests: async () => ({ sent: false, error: null }) }))
-vi.mock('@/lib/data-server', () => ({ logReminderSent: mockLog, sendIndividualEmails: mockSend }))
+vi.mock('@/lib/data-server', () => ({ getClubToday: async () => new Date().toISOString().slice(0, 10), logReminderSent: mockLog, sendIndividualEmails: mockSend }))
 vi.mock('@/lib/supabase-admin', () => {
   function chain(result: unknown) {
     const c: Record<string, unknown> = {}

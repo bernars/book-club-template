@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin'
 import { databaseUnavailable, requireMember } from '@/lib/route-auth'
 import { ERROR_CODES } from '@/lib/shared-messages'
 import { isQuestionsClosed } from '@/lib/utils'
+import { getClubToday } from '@/lib/data-server'
 
 /**
  * POST /api/meetings/[id]/questions
@@ -41,7 +42,7 @@ export async function POST(
     return NextResponse.json({ error: 'Meeting not found', code: ERROR_CODES.meetingNotFound }, { status: 404 })
   }
 
-  if (isQuestionsClosed(meeting.date as string)) {
+  if (isQuestionsClosed(meeting.date as string, await getClubToday())) {
     return NextResponse.json({ error: 'Question window has closed for this meeting', code: ERROR_CODES.questionWindowClosed }, { status: 400 })
   }
 

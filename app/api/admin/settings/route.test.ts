@@ -201,3 +201,22 @@ describe('PUT /api/admin/settings — club name and library', () => {
     expect(body.error).toBeTruthy()
   })
 })
+
+describe('PUT /api/admin/settings — time zone', () => {
+  it('saves a real time zone', async () => {
+    await PUT(request({ ...VALID, time_zone: 'Europe/London' }))
+    expect(mockUpsert.mock.calls[0][0]).toMatchObject({ time_zone: 'Europe/London' })
+  })
+
+  it('refuses one that does not exist', async () => {
+    await PUT(request({ ...VALID, time_zone: 'Mars/Olympus' }))
+    expect(mockUpsert).not.toHaveBeenCalled()
+    expect(mockJson).toHaveBeenCalledWith({ error: expect.stringContaining('time_zone') }, { status: 400 })
+  })
+
+  // A page left open since before the setting existed sends no time zone.
+  it('leaves the saved one alone when none is sent', async () => {
+    await PUT(request(VALID))
+    expect(mockUpsert.mock.calls[0][0]).not.toHaveProperty('time_zone')
+  })
+})

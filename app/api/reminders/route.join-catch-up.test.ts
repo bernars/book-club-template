@@ -13,6 +13,7 @@ vi.mock('resend', () => ({ Resend: class { emails = { send: vi.fn() }; batch = {
 vi.mock('@/lib/cron-auth', () => ({ isCronRequest: () => true }))
 vi.mock('@/lib/join-request-notify', () => ({ notifyAdminsOfJoinRequests: mockNotify }))
 vi.mock('@/lib/data-server', () => ({
+  getClubToday: async () => new Date().toISOString().slice(0, 10),
   logReminderSent: vi.fn(async () => ({ error: null })),
   sendIndividualEmails: vi.fn(async () => ({ error: null })),
 }))

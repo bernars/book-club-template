@@ -1,25 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { formatShortDate, formatWeekday } from '@/lib/utils'
+import { useClubToday } from '@/lib/ClubSettingsContext'
+import { daysUntil, formatShortDate, formatWeekday } from '@/lib/utils'
 import type { Meeting, Member, Book } from '@/lib/types'
 import MeetingDetail from './MeetingDetail'
 import { NewMeetingForm } from './AdminDashboard'
-
-/** Local date as YYYY-MM-DD, for lexical comparison against meeting.date. */
-function todayStr(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/** Days from today to a YYYY-MM-DD date, using local midnight. */
-function daysAway(date: string): number {
-  const [y, m, d] = date.split('-').map(Number)
-  const target = new Date(y, m - 1, d)
-  const now = new Date()
-  now.setHours(0, 0, 0, 0)
-  return Math.round((target.getTime() - now.getTime()) / 86_400_000)
-}
 
 type Tiers = {
   next: Meeting | null
@@ -48,8 +34,8 @@ export function classifyUpcoming(meetings: Meeting[], today: string): Tiers {
   // Merge cancelled meetings into the by-date buckets so they appear in place,
   // flagged, but they're never "next".
   const byDate = (a: Meeting, b: Meeting) => a.date.localeCompare(b.date)
-  const comingUp = [...rest, ...cancelledFuture].filter(m => daysAway(m.date) <= 92).sort(byDate)
-  const later = [...rest, ...cancelledFuture].filter(m => daysAway(m.date) > 92).sort(byDate)
+  const comingUp = [...rest, ...cancelledFuture].filter(m => daysUntil(m.date, today) <= 92).sort(byDate)
+  const later = [...rest, ...cancelledFuture].filter(m => daysUntil(m.date, today) > 92).sort(byDate)
 
   return { next: next ?? null, comingUp, later }
 }
@@ -126,6 +112,7 @@ export default function MeetingsUpcoming({
   onMeetingCreated: (m: Meeting) => void
   onMeetingDeleted: (id: string) => void
 }) {
+  const today = useClubToday()
   const [openId, setOpenId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [showLater, setShowLater] = useState(false)
@@ -170,7 +157,7 @@ export default function MeetingsUpcoming({
     )
   }
 
-  const { next, comingUp, later } = classifyUpcoming(meetings, todayStr())
+  const { next, comingUp, later } = classifyUpcoming(meetings, today)
 
   return (
     <div className="space-y-6">

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useClubToday } from '@/lib/ClubSettingsContext'
 import { formatShortDate, formatWeekday, isPastMeeting } from '@/lib/utils'
 import type { Meeting, Member, Book } from '@/lib/types'
 import { HostManager, MeetingBookControl, SchedulePollManager } from './AdminDashboard'
@@ -33,6 +34,7 @@ export default function MeetingDetail({
   onChanged: (m: Meeting) => void
   onDeleted: (id: string) => void
 }) {
+  const isPast = isPastMeeting(meeting, useClubToday())
   const time = meeting.start_time ? ` · ${meeting.start_time.slice(0, 5)}` : ''
 
   const sectionStyle = {
@@ -51,7 +53,7 @@ export default function MeetingDetail({
         {formatWeekday(meeting.date)}, {formatShortDate(meeting.date)}{time}
       </h2>
 
-      {isPastMeeting(meeting) && (
+      {isPast && (
         <Link
           href={`/meetings/${meeting.id}`}
           className="text-sm inline-block"
@@ -128,7 +130,7 @@ export default function MeetingDetail({
           happened it's the club's record: delete is gone (it would erase the
           ratings), but cancel stays as an after-the-fact correction for a meeting
           that didn't actually happen — quietly, no email (#181). */}
-      {isPastMeeting(meeting) ? (
+      {isPast ? (
         <CancelMeetingSection
           meeting={meeting}
           past

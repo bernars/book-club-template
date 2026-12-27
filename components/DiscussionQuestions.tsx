@@ -4,6 +4,7 @@ import AdminMessage from '@/components/AdminMessage'
 import { useState, useEffect, useRef } from 'react'
 import { useMember } from '@/lib/MemberContext'
 import { getDiscussionQuestions } from '@/lib/data'
+import { useClubToday } from '@/lib/ClubSettingsContext'
 import { isQuestionsClosed } from '@/lib/utils'
 import type { DiscussionQuestion } from '@/lib/types'
 import { ERROR_CODES, MEETING_DELETED, failureBody, failureMessage } from '@/lib/shared-messages'
@@ -28,7 +29,7 @@ export default function DiscussionQuestions({
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  const closed = isQuestionsClosed(meetingDate)
+  const closed = isQuestionsClosed(meetingDate, useClubToday())
 
   async function load() {
     const data = await getDiscussionQuestions(meetingId, memberId)

@@ -42,6 +42,7 @@ vi.mock('@/lib/member-auth', () => ({ getRequestMember: mockGetRequestMember }))
 
 const mockSendDateChangedEmail = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/data-server', () => ({
+  getClubToday: async () => new Date().toISOString().slice(0, 10),
   sendMeetingDateChangedEmail: mockSendDateChangedEmail,
 }))
 

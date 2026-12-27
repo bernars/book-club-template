@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format, parseISO } from 'date-fns'
+import { useClubToday } from '@/lib/ClubSettingsContext'
 import { averageStars, renderStars, isQuestionsClosed } from '@/lib/utils'
 import { getDiscussionQuestions, getMemberRankedVote } from '@/lib/data'
 import type { Book, Meeting, DiscussionQuestion, ClubStatus } from '@/lib/types'
@@ -216,7 +217,7 @@ function DiscussionQuestionsSection({
   memberId: string | null | undefined
 }) {
   const [questions, setQuestions] = useState<DiscussionQuestion[]>([])
-  const closed = isQuestionsClosed(meeting.date)
+  const closed = isQuestionsClosed(meeting.date, useClubToday())
 
   async function load() {
     const data = await getDiscussionQuestions(meeting.id, memberId ?? null)

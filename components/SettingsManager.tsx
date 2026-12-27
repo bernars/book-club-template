@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import type { ClubSettings } from '@/lib/types'
 import { failureMessage } from '@/lib/shared-messages'
 import ScheduleEditor from './ScheduleEditor'
+import TimeZonePicker from './TimeZonePicker'
 import { CatalogSearchLink, AuthorSearchLink } from './LibrarySearchLinks'
 
 const fieldStyle = {
@@ -123,6 +124,15 @@ export default function SettingsManager() {
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Meetings already on the calendar won&apos;t move, including any you&apos;ve
           rescheduled or set with a date poll. Only empty months get filled.
+        </p>
+
+        <TimeZonePicker
+          value={settings.time_zone}
+          onChange={zone => update('time_zone', zone)}
+          noteId="time-zone-note"
+        />
+        <p id="time-zone-note" className="text-sm" style={{ color: 'var(--muted)' }}>
+          The app uses it to tell when it&apos;s the day of a meeting, and when a meeting is over.
         </p>
       </section>
 

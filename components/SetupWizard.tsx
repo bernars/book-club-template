@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import type { ClubSettings } from '@/lib/types'
 import { useMember } from '@/lib/MemberContext'
 import ScheduleEditor from './ScheduleEditor'
+import TimeZonePicker from './TimeZonePicker'
+import { browserTimeZone } from '@/lib/time-zones'
 import { CatalogSearchLink } from './LibrarySearchLinks'
 import { markSetupShownThisVisit, clearSetupShownThisVisit } from './SetupRedirect'
 import { goHome } from '@/lib/go-home'
@@ -45,6 +47,7 @@ import {
 
 const CLUB_STEPS = 4
 const CONNECTION_STEPS = 6
+const SCHEDULE_STEP = 1
 const INVITE_STEP = 3
 const FINISHED = CLUB_STEPS
 
@@ -134,7 +137,8 @@ export default function SetupWizard({ waiting = null }: { waiting?: WaitingForOr
         if (cancelled) return
         setEmailSetup(email)
         setEmailStep(nextEmailStep(email))
-        setSettings(loadedSettings)
+        // Suggest the organizer's own time zone until one is saved.
+        setSettings({ ...loadedSettings, time_zone: loadedSettings.time_zone ?? browserTimeZone() })
         // Counts as shown only once it actually loads (including a direct
         // visit), so finishing later doesn't bounce the organizer back here.
         markSetupShownThisVisit()
@@ -282,6 +286,8 @@ export default function SetupWizard({ waiting = null }: { waiting?: WaitingForOr
     )
   }
 
+  // Only when the browser didn't suggest one.
+  const needsTimeZone = step === SCHEDULE_STEP && !settings.time_zone
   const inviteLocked = step === INVITE_STEP && !emailSetup.ready
   // Once a test email has gone out, there's nothing left to do on the email screens.
   const canGoBack = step > 0 || !emailSetup.ready
@@ -341,7 +347,7 @@ export default function SetupWizard({ waiting = null }: { waiting?: WaitingForOr
           </section>
         )}
 
-        {step === 1 && (
+        {step === SCHEDULE_STEP && (
           <section aria-labelledby="wiz-h" className="space-y-6">
             <div className="space-y-2.5">
               <ScreenHeading>
@@ -359,6 +365,21 @@ export default function SetupWizard({ waiting = null }: { waiting?: WaitingForOr
               previewCount={3}
               textClassName="text-[1.05rem]"
             />
+            <div className="space-y-1.5">
+              <TimeZonePicker
+                value={settings.time_zone}
+                onChange={zone => patch({ time_zone: zone })}
+                noteId="wiz-time-zone-note"
+                textClassName="text-[1.05rem]"
+              />
+              <p id="wiz-time-zone-note" className={help} style={{ color: 'var(--muted)' }}>
+                {settings.time_zone && settings.time_zone === browserTimeZone() && (
+                  <>Your browser suggested this one. </>
+                )}
+                The app will use it to tell when it&apos;s the day of a meeting, and when a meeting is
+                over. You can change it anytime in Admin Settings.
+              </p>
+            </div>
           </section>
         )}
 
@@ -425,9 +446,9 @@ export default function SetupWizard({ waiting = null }: { waiting?: WaitingForOr
               <button
                 type="button"
                 onClick={inviteLocked ? handleTestEmail : handleContinue}
-                disabled={busy}
+                disabled={busy || needsTimeZone}
                 aria-busy={busy}
-                style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}
+                style={{ ...primaryBtn, opacity: busy || needsTimeZone ? 0.6 : 1 }}
               >
                 {inviteLocked
                   ? testFailure

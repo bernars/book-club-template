@@ -1,13 +1,14 @@
-import { getFutureMeetingsServer, getActiveVoteRoundServer } from '@/lib/data-server'
+import { getFutureMeetingsServer, getActiveVoteRoundServer, getClubToday } from '@/lib/data-server'
 import VoteRoundBanner from '@/components/VoteRoundBanner'
 import MeetingPreview from '@/components/MeetingPreview'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
 
 export default async function HomePage() {
-  const [meetings, activeVoteRound] = await Promise.all([
+  const [meetings, activeVoteRound, today] = await Promise.all([
     getFutureMeetingsServer(1),
     getActiveVoteRoundServer(),
+    getClubToday(),
   ])
   const meeting = meetings[0] ?? null
 
@@ -36,7 +37,7 @@ export default async function HomePage() {
       </div>
 
       {meeting ? (
-        <MeetingPreview meeting={meeting} isNext />
+        <MeetingPreview meeting={meeting} today={today} isNext />
       ) : (
         <div className="rounded-xl p-8 text-center" style={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)' }}>
           <p className="text-lg" style={{ color: 'var(--muted)' }}>

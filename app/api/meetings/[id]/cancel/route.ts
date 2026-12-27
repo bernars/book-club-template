@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { databaseUnavailable, requireAdmin } from '@/lib/route-auth'
 import { ERROR_CODES } from '@/lib/shared-messages'
-import { sendMeetingCancelledEmail } from '@/lib/data-server'
+import { getClubToday, sendMeetingCancelledEmail } from '@/lib/data-server'
 import { isPastMeeting } from '@/lib/utils'
 
 /**
@@ -50,7 +50,7 @@ export async function POST(
   // Cancelling a meeting that has already happened is a record correction (an
   // unrecorded last-minute cancellation), not a notification. Ratings are kept
   // either way — cancel only changes status (#181).
-  const isPast = isPastMeeting(meeting)
+  const isPast = isPastMeeting(meeting, await getClubToday())
 
   const { data: updated, error: updateError } = await supabaseAdmin
     .from('meetings')

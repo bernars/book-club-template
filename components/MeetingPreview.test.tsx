@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import MeetingPreview from './MeetingPreview'
 import type { Meeting } from '@/lib/types'
@@ -15,6 +15,7 @@ const HOST = { id: 'member-1', name: 'Maya L', email: '', is_active: true, is_ad
 // Default to a clearly-future date so an unqualified fixture reads as upcoming.
 // Past-ness is now date-derived (#181), so tests that want a past meeting pass an
 // explicit past date. Proximity-mode tests pin time and pass their own dates.
+const TODAY = new Date().toISOString().slice(0, 10)
 const FUTURE_DATE = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
 
 function makeMeeting(overrides: Partial<Meeting> = {}): Meeting {
@@ -37,22 +38,22 @@ function makeMeeting(overrides: Partial<Meeting> = {}): Meeting {
 
 describe('MeetingPreview — host line', () => {
   it('shows "Hosted by X" when a host is recorded', () => {
-    render(<MeetingPreview meeting={makeMeeting({ host: HOST })} />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting({ host: HOST })} />)
     expect(screen.getByText('Hosted by Maya L')).toBeInTheDocument()
   })
 
   it('shows amber "No host yet" pill for the next meeting with no host', () => {
-    render(<MeetingPreview meeting={makeMeeting()} isNext />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting()} isNext />)
     expect(screen.getByText('No host yet')).toBeInTheDocument()
   })
 
   it('shows muted "No host yet" for an upcoming non-next meeting with no host', () => {
-    render(<MeetingPreview meeting={makeMeeting()} />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting()} />)
     expect(screen.getByText('No host yet')).toBeInTheDocument()
   })
 
   it('shows nothing for a past meeting with no host recorded', () => {
-    render(<MeetingPreview meeting={makeMeeting({ status: 'completed', date: '2026-01-01' })} />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting({ status: 'completed', date: '2026-01-01' })} />)
     expect(screen.queryByText(/host/i)).not.toBeInTheDocument()
   })
 })
@@ -64,7 +65,7 @@ describe('MeetingPreview — RSVPs', () => {
     const rsvps = [
       { id: 'r1', meeting_id: 'meeting-1', member_id: 'member-1', status: 'yes' as const, created_at: '', updated_at: '', member: HOST },
     ]
-    render(<MeetingPreview meeting={makeMeeting({ rsvps })} isNext />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting({ rsvps })} isNext />)
     expect(screen.getByText(/Maya L/)).toBeInTheDocument()
   })
 
@@ -72,7 +73,7 @@ describe('MeetingPreview — RSVPs', () => {
     const rsvps = [
       { id: 'r1', meeting_id: 'meeting-1', member_id: 'member-1', status: 'yes' as const, created_at: '', updated_at: '', member: HOST },
     ]
-    render(<MeetingPreview meeting={makeMeeting({ status: 'completed', date: '2026-01-01', rsvps })} />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting({ status: 'completed', date: '2026-01-01', rsvps })} />)
     expect(screen.queryByText(/coming/)).not.toBeInTheDocument()
   })
 })
@@ -86,13 +87,13 @@ describe('MeetingPreview — past meeting content', () => {
       date: '2026-01-01',
       discussion_questions: [{ id: 'q1' }, { id: 'q2' }],
     })
-    render(<MeetingPreview meeting={meeting} />)
+    render(<MeetingPreview today={TODAY} meeting={meeting} />)
     expect(screen.getByText('2 discussion questions')).toBeInTheDocument()
   })
 
   it('does not show discussion question count for an upcoming meeting', () => {
     const meeting = makeMeeting({ discussion_questions: [{ id: 'q1' }] })
-    render(<MeetingPreview meeting={meeting} />)
+    render(<MeetingPreview today={TODAY} meeting={meeting} />)
     expect(screen.queryByText(/discussion question/)).not.toBeInTheDocument()
   })
 
@@ -100,7 +101,7 @@ describe('MeetingPreview — past meeting content', () => {
     const ratings = [
       { id: 'r1', meeting_id: 'meeting-1', member_id: 'member-1', stars: 4, reaction: null, reaction_is_private: false, created_at: '' },
     ]
-    render(<MeetingPreview meeting={makeMeeting({ status: 'completed', date: '2026-01-01', ratings })} />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting({ status: 'completed', date: '2026-01-01', ratings })} />)
     expect(screen.getByRole('img', { name: /4\.0.*stars/i })).toBeInTheDocument()
   })
 
@@ -109,7 +110,7 @@ describe('MeetingPreview — past meeting content', () => {
       { id: 'r1', meeting_id: 'meeting-1', member_id: 'member-1', stars: 4, reaction: null, reaction_is_private: false, created_at: '' },
     ]
     // date passed but never "completed" by an admin — the bug this issue fixes.
-    render(<MeetingPreview meeting={makeMeeting({ status: 'upcoming', date: '2026-01-01', ratings })} />)
+    render(<MeetingPreview today={TODAY} meeting={makeMeeting({ status: 'upcoming', date: '2026-01-01', ratings })} />)
     expect(screen.getByRole('img', { name: /4\.0.*stars/i })).toBeInTheDocument()
   })
 })
@@ -131,57 +132,47 @@ const BOOK = {
 }
 
 describe('MeetingPreview — proximity mode', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { vi.useRealTimers() })
-
   it('shows "In X days" in close mode', () => {
-    vi.setSystemTime(new Date('2026-04-01'))
-    render(<MeetingPreview meeting={makeMeeting({ date: '2026-04-04' })} isNext />)
+    render(<MeetingPreview today="2026-04-01" meeting={makeMeeting({ date: '2026-04-04' })} isNext />)
     expect(screen.getByText('In 3 days')).toBeInTheDocument()
   })
 
   it('shows "In X days" in far mode', () => {
-    vi.setSystemTime(new Date('2026-02-01'))
-    render(<MeetingPreview meeting={makeMeeting({ date: '2026-04-04' })} isNext />)
+    render(<MeetingPreview today="2026-02-01" meeting={makeMeeting({ date: '2026-04-04' })} isNext />)
     expect(screen.getByText('In 62 days')).toBeInTheDocument()
   })
 
   it('close mode: host appears before book title', () => {
-    vi.setSystemTime(new Date('2026-04-01'))
     const meeting = makeMeeting({ date: '2026-04-04', host: HOST, book: BOOK })
-    const { container } = render(<MeetingPreview meeting={meeting} isNext />)
+    const { container } = render(<MeetingPreview today="2026-04-01" meeting={meeting} isNext />)
     const text = container.textContent ?? ''
     expect(text.indexOf('Hosted by Maya L')).toBeLessThan(text.indexOf('When Breath Becomes Air'))
   })
 
   it('far mode: book title appears before host', () => {
-    vi.setSystemTime(new Date('2026-02-01'))
     const meeting = makeMeeting({ date: '2026-04-04', host: HOST, book: BOOK })
-    const { container } = render(<MeetingPreview meeting={meeting} isNext />)
+    const { container } = render(<MeetingPreview today="2026-02-01" meeting={meeting} isNext />)
     const text = container.textContent ?? ''
     expect(text.indexOf('When Breath Becomes Air')).toBeLessThan(text.indexOf('Hosted by Maya L'))
   })
 
   it('close mode: RSVP names appear before book title', () => {
-    vi.setSystemTime(new Date('2026-04-01'))
     const rsvps = [
       { id: 'r1', meeting_id: 'meeting-1', member_id: 'member-1', status: 'yes' as const, created_at: '', updated_at: '', member: HOST },
     ]
     const meeting = makeMeeting({ date: '2026-04-04', rsvps, book: BOOK })
-    const { container } = render(<MeetingPreview meeting={meeting} isNext />)
+    const { container } = render(<MeetingPreview today="2026-04-01" meeting={meeting} isNext />)
     const text = container.textContent ?? ''
     expect(text.indexOf('Maya L coming')).toBeLessThan(text.indexOf('When Breath Becomes Air'))
   })
 
   it('close mode: no-host amber pill still shown', () => {
-    vi.setSystemTime(new Date('2026-04-01'))
-    render(<MeetingPreview meeting={makeMeeting({ date: '2026-04-04' })} isNext />)
+    render(<MeetingPreview today="2026-04-01" meeting={makeMeeting({ date: '2026-04-04' })} isNext />)
     expect(screen.getByText('No host yet')).toBeInTheDocument()
   })
 
   it('close mode: no-RSVP amber pill still shown', () => {
-    vi.setSystemTime(new Date('2026-04-01'))
-    render(<MeetingPreview meeting={makeMeeting({ date: '2026-04-04', rsvps: [] })} isNext />)
+    render(<MeetingPreview today="2026-04-01" meeting={makeMeeting({ date: '2026-04-04', rsvps: [] })} isNext />)
     expect(screen.getByText("No one's RSVPd yet")).toBeInTheDocument()
   })
 })

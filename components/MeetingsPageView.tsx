@@ -2,6 +2,7 @@
 
 import { Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useClubToday } from '@/lib/ClubSettingsContext'
 import type { Meeting } from '@/lib/types'
 import MeetingPreview from './MeetingPreview'
 
@@ -14,6 +15,7 @@ interface MeetingsPageViewProps {
 
 function MeetingsPageContent({ upcoming, past }: MeetingsPageViewProps) {
   const router = useRouter()
+  const today = useClubToday()
   const searchParams = useSearchParams()
   const tab: Tab = searchParams.get('tab') === 'past' ? 'past' : 'upcoming'
   const nextUpcomingId = upcoming.find(m => m.status === 'upcoming')?.id
@@ -86,6 +88,7 @@ function MeetingsPageContent({ upcoming, past }: MeetingsPageViewProps) {
                 <MeetingPreview
                   key={meeting.id}
                   meeting={meeting}
+                  today={today}
                   // "Next" is the soonest meeting that's actually happening, not
                   // a cancelled one that happens to sort first.
                   isNext={meeting.id === nextUpcomingId}
@@ -109,7 +112,7 @@ function MeetingsPageContent({ upcoming, past }: MeetingsPageViewProps) {
               <p style={{ color: 'var(--muted)' }}>No past meetings yet.</p>
             ) : (
               past.map(meeting => (
-                <MeetingPreview key={meeting.id} meeting={meeting} />
+                <MeetingPreview key={meeting.id} meeting={meeting} today={today} />
               ))
             )}
           </div>

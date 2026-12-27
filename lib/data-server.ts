@@ -22,6 +22,7 @@ import {
   buildWinnerEmail,
 } from './email-templates'
 import { isVoteRoundExpired, nthWeekdayOfMonth, isMeetingMonth, DEFAULT_CLUB_SETTINGS } from './utils'
+import { clubToday } from './club-date'
 import type { VoteRound, RankedVote, VoteRoundNomination, Book, Member, ShelfEntry, Tag, Meeting, MeetingRating, SchedulePoll, ClubSettings } from './types'
 import type { MemberProfile } from './data'
 
@@ -62,6 +63,9 @@ function toPublicMeeting(meeting: Meeting): Meeting {
 
 // ── Meetings ────────────────────────────────────────────────────────────────────
 
+/** Postgres's code for a column that doesn't exist. */
+const UNDEFINED_COLUMN = '42703'
+
 /**
  * The club's schedule settings, falling back to the defaults when the row is
  * missing. A fresh install generates sensible meetings before anyone opens
@@ -69,18 +73,31 @@ function toPublicMeeting(meeting: Meeting): Meeting {
  * meetings at all.
  */
 export async function getClubSettings(): Promise<ClubSettings> {
-  const { data, error } = await supabaseAdmin
-    .from('club_settings')
-    .select(
-      'meeting_ordinal, meeting_weekday, meeting_interval_months, meeting_anchor_month, runway_months, club_name, library_name, library_search_url, library_author_search_url, setup_completed_at'
-    )
-    .maybeSingle()
+  const columns =
+    'meeting_ordinal, meeting_weekday, meeting_interval_months, meeting_anchor_month, runway_months, club_name, library_name, library_search_url, library_author_search_url, setup_completed_at'
+  const read = (select: string) => supabaseAdmin.from('club_settings').select(select).maybeSingle()
+
+  let { data, error } = await read(`${columns}, time_zone`)
+
+  // A club that updates its code before running migration_032 has no time_zone
+  // column yet. Without this, the failed read would fall back to the defaults
+  // and reopen setup.
+  if (error?.code === UNDEFINED_COLUMN) {
+    console.error('club_settings has no time_zone column. Run the database updates in Setup checks.')
+    ;({ data, error } = await read(columns))
+    if (data) data = { ...(data as unknown as ClubSettings), time_zone: null } as unknown as typeof data
+  }
 
   if (error) {
     console.error('Error reading club settings, using defaults:', error)
     return DEFAULT_CLUB_SETTINGS
   }
-  return (data as ClubSettings | null) ?? DEFAULT_CLUB_SETTINGS
+  return (data as unknown as ClubSettings | null) ?? DEFAULT_CLUB_SETTINGS
+}
+
+/** Today's date where the club is, as YYYY-MM-DD. */
+export async function getClubToday(): Promise<string> {
+  return clubToday(await getClubSettings())
 }
 
 /**
@@ -97,12 +114,11 @@ export async function getClubSettings(): Promise<ClubSettings> {
 export async function ensureFutureMeetings(): Promise<{ error: string | null }> {
   const settings = await getClubSettings()
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const [year, month] = clubToday(settings).split('-').map(Number)
 
   const slots: string[] = []
   for (let i = 1; i <= settings.runway_months; i++) {
-    const d = new Date(today.getFullYear(), today.getMonth() + i, 1)
+    const d = new Date(year, month - 1 + i, 1)
     // A club meeting less often than monthly skips the months in between.
     if (
       !isMeetingMonth(
@@ -261,7 +277,7 @@ export async function getVisibleShelfForMember(memberId: string): Promise<ShelfE
  * Falls back to today for books with no past meeting (personal reads, etc.).
  */
 export async function resolveFinishedDate(bookId: string): Promise<string> {
-  const today = new Date().toISOString().split('T')[0]
+  const today = await getClubToday()
   const { data } = await supabaseAdmin
     .from('meetings')
     .select('date')
@@ -729,7 +745,7 @@ export async function getActiveVoteRoundServer(
  * an authenticated session and should not be called from server components.
  */
 export async function getFutureMeetingsServer(limit?: number): Promise<Meeting[]> {
-  const today = new Date().toISOString().split('T')[0]
+  const today = await getClubToday()
   const baseQuery = supabaseAdmin
     .from('meetings')
     .select(`
@@ -759,7 +775,7 @@ export async function getFutureMeetingsServer(limit?: number): Promise<Meeting[]
  * Once the date passes they drop off on their own.
  */
 export async function getCancelledUpcomingMeetingsServer(): Promise<Meeting[]> {
-  const today = new Date().toISOString().split('T')[0]
+  const today = await getClubToday()
   const { data, error } = await supabaseAdmin
     .from('meetings')
     .select(`
@@ -1104,7 +1120,7 @@ export async function getMemberOptionsServer(): Promise<{ id: string; name: stri
 }
 
 export async function getLastHostServer(): Promise<{ id: string; name: string; date: string } | null> {
-  const today = new Date().toISOString().split('T')[0]
+  const today = await getClubToday()
   const { data, error } = await supabaseAdmin
     .from('meetings')
     .select('date, host_id, host:members!meetings_host_id_fkey(id, name)')
@@ -1124,7 +1140,7 @@ export async function getLastHostServer(): Promise<{ id: string; name: string; d
 }
 
 export async function getPastMeetingsServer(): Promise<Meeting[]> {
-  const today = new Date().toISOString().split('T')[0]
+  const today = await getClubToday()
   const { data, error } = await supabaseAdmin
     .from('meetings')
     .select(`
@@ -1167,7 +1183,7 @@ export async function getOpenSchedulePollServer(meetingId: string): Promise<Sche
 }
 
 export async function getMemberProfileServer(memberId: string): Promise<MemberProfile | null> {
-  const today = new Date().toISOString().split('T')[0]
+  const today = await getClubToday()
   const [memberRes, hostedRes, ratingsRes, suggestedRes] = await Promise.all([
     supabaseAdmin.from('members').select('id, name').eq('id', memberId).maybeSingle(),
     supabaseAdmin.from('meetings').select('*, book:books(*)').eq('host_id', memberId).lt('date', today).neq('status', 'cancelled').not('book_id', 'is', null).order('date', { ascending: false }),

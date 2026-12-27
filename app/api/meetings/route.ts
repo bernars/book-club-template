@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { requireAdmin } from '@/lib/route-auth'
+import { getClubToday } from '@/lib/data-server'
 
 /**
  * GET /api/meetings?status=upcoming
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const status = searchParams.get('status')
   const when = searchParams.get('when')
-  const today = new Date().toISOString().split('T')[0]
+  const today = await getClubToday()
 
   let query = supabaseAdmin
     .from('meetings')

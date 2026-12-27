@@ -1,26 +1,28 @@
 import Link from 'next/link'
 import { format, parseISO } from 'date-fns'
 import type { Meeting, MeetingRsvp } from '@/lib/types'
-import { formatDate, daysUntil, averageStars, renderStars, isCloseMeeting, todayISO } from '@/lib/utils'
+import { formatDate, daysUntil, averageStars, renderStars, isCloseMeeting } from '@/lib/utils'
 
 interface MeetingPreviewProps {
   meeting: Meeting
+  /** Today's date where the club is, as YYYY-MM-DD */
+  today: string
   /** Highlights this card as the next upcoming meeting */
   isNext?: boolean
 }
 
-export default function MeetingPreview({ meeting, isNext = false }: MeetingPreviewProps) {
+export default function MeetingPreview({ meeting, today, isNext = false }: MeetingPreviewProps) {
   const book = meeting.book
   const isCancelled = meeting.status === 'cancelled'
   // Past-ness is the date, not a completion flag (#181). The card only picks a
   // layout; the list queries already decide which meetings appear where.
-  const isPast = !isCancelled && meeting.date < todayISO()
+  const isPast = !isCancelled && meeting.date < today
   const ratings = meeting.ratings ?? []
   const avg = isPast ? averageStars(ratings) : null
   const monthYear = isPast
     ? format(parseISO(meeting.date), 'MMM yyyy').toUpperCase()
     : null
-  const days = isPast ? null : daysUntil(meeting.date)
+  const days = isPast ? null : daysUntil(meeting.date, today)
   const isClose = isNext && days !== null && isCloseMeeting(days)
 
   return (

@@ -37,6 +37,7 @@ vi.mock('next/server', () => ({
   NextResponse: { json: mockJson },
 }))
 
+vi.mock('@/lib/data-server', () => ({ getClubToday: async () => '2026-04-04' }))
 vi.mock('@/lib/utils', () => ({
   isQuestionsClosed: mockIsQuestionsClosed,
 }))

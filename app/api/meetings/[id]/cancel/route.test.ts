@@ -23,7 +23,7 @@ const { mockJson, mockMaybeSingle, mockUpdateSingle, mockUpdate, mockFrom, mockI
 vi.mock('next/server', () => ({ NextResponse: { json: mockJson } }))
 vi.mock('@/lib/supabase-admin', () => ({ supabaseAdmin: { from: mockFrom } }))
 vi.mock('@/lib/admin-auth', () => ({ isAdminGranted: mockIsAdmin }))
-vi.mock('@/lib/data-server', () => ({ sendMeetingCancelledEmail: mockSendCancelled }))
+vi.mock('@/lib/data-server', () => ({ getClubToday: async () => new Date().toISOString().slice(0, 10), sendMeetingCancelledEmail: mockSendCancelled }))
 
 import { POST } from './route'
 

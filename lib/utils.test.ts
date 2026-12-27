@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   formatDate,
   formatShortDate,
@@ -15,6 +15,7 @@ import {
   libraryUrl,
   libraryAuthorUrl,
   isVoteRoundExpired,
+  isQuestionsClosed,
   computeClubStatuses,
   formatFinishedDate,
   formatMeetingTime,
@@ -177,35 +178,25 @@ describe('formatShortDate', () => {
 
 // ─── daysUntil ───────────────────────────────────────────────────────────────
 //
-// daysUntil() calls `new Date()` internally. We freeze the clock with
-// vi.setSystemTime() and set TZ=UTC in vitest.config.ts so results are
-// identical locally and in CI.
+// `today` is the club's date. Working that out is tested in lib/club-date.test.ts.
 
 describe('daysUntil', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-03-02T00:00:00.000Z'))
+  it.each([
+    ['2026-04-04', '2026-03-02', 33],
+    ['2026-03-02', '2026-03-02', 0],
+    ['2026-02-28', '2026-03-02', -2],
+    ['2027-01-22', '2026-12-23', 30], // the case in #306
+  ])('counts whole days to %s from %s', (date, today, days) => {
+    expect(daysUntil(date, today)).toBe(days)
   })
+})
 
-  afterEach(() => {
-    vi.useRealTimers()
+describe('isQuestionsClosed', () => {
+  it('stays open through the day after the meeting', () => {
+    expect(isQuestionsClosed('2026-04-04', '2026-04-04')).toBe(false)
+    expect(isQuestionsClosed('2026-04-04', '2026-04-05')).toBe(false)
+    expect(isQuestionsClosed('2026-04-04', '2026-04-06')).toBe(true)
   })
-
-  it('returns a positive number for a future date', () => {
-    // April 4 is 33 days after March 2
-    expect(daysUntil('2026-04-04')).toBe(33)
-  })
-
-  it('returns 0 when the date is today', () => {
-    expect(daysUntil('2026-03-02')).toBe(0)
-  })
-
-  it('returns a negative number for a past date', () => {
-    // Feb 28 is 2 days before March 2
-    expect(daysUntil('2026-02-28')).toBe(-2)
-  })
-
-
 })
 
 // ─── isCloseMeeting ───────────────────────────────────────────────────────────
@@ -428,30 +419,30 @@ function makeMeetingFixture(overrides: Partial<Meeting> = {}): Meeting {
 describe('computeClubStatuses', () => {
   it('does NOT badge a suggesting-phase nomination as up-for-vote (#94 regression)', () => {
     const round = makeRound({ status: 'suggesting', nominations: [makeNomination('book-9')] })
-    const statuses = computeClubStatuses([], round)
+    const statuses = computeClubStatuses([], round, undefined, '2026-08-23')
     expect(statuses['book-9']).toBeUndefined()
   })
 
   it('keeps a suggesting-phase nominee in the pool state when it is a pool book', () => {
     const round = makeRound({ status: 'suggesting', nominations: [makeNomination('book-9')] })
-    const statuses = computeClubStatuses([], round, new Set(['book-9']))
+    const statuses = computeClubStatuses([], round, new Set(['book-9']), '2026-08-23')
     expect(statuses['book-9']).toEqual({ type: 'in-pool' })
   })
 
   it('badges a voting-phase nomination as up-for-vote', () => {
     const round = makeRound({ status: 'voting', nominations: [makeNomination('book-9')] })
-    expect(computeClubStatuses([], round)['book-9']).toEqual({ type: 'up-for-vote' })
+    expect(computeClubStatuses([], round, undefined, '2026-08-23')['book-9']).toEqual({ type: 'up-for-vote' })
   })
 
   it('badges an extended-phase nomination as up-for-vote', () => {
     const round = makeRound({ status: 'extended', nominations: [makeNomination('book-9')] })
-    expect(computeClubStatuses([], round)['book-9']).toEqual({ type: 'up-for-vote' })
+    expect(computeClubStatuses([], round, undefined, '2026-08-23')['book-9']).toEqual({ type: 'up-for-vote' })
   })
 
   it('lets a past meeting override an up-for-vote nomination, as a club selection', () => {
     const round = makeRound({ status: 'voting', nominations: [makeNomination('book-1')] })
     const meeting = makeMeetingFixture({ book_id: 'book-1', status: 'completed', date: '2026-03-01' })
-    expect(computeClubStatuses([meeting], round)['book-1'].type).toBe('club-selection')
+    expect(computeClubStatuses([meeting], round, undefined, '2026-08-23')['book-1'].type).toBe('club-selection')
   })
 
   it('badges a past-dated meeting as a club selection regardless of its status flag (#181)', () => {
